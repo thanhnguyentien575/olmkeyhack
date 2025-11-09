@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Kích Hoạt OLM Key | Severless</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <style>
+        body { 
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
+            display: flex; 
+            flex-direction: column; 
+            align-items: center; 
+            padding-top: 50px; 
+            background-color: #f4f7f9;
+        }
+        .container {
+            background-color: white;
+            padding: 30px 40px;
+            border-radius: 12px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+            text-align: center;
+        }
+        h1 { 
+            color: #1a5cff; 
+            margin-bottom: 5px;
+        }
+        p { 
+            color: #555; 
+            margin-bottom: 25px;
+        }
+        #key-input { 
+            padding: 12px; 
+            font-size: 16px; 
+            margin-bottom: 15px; 
+            width: 300px; 
+            border: 2px solid #ddd; 
+            border-radius: 6px; 
+            transition: border-color 0.3s;
+        }
+        #key-input:focus {
+            border-color: #1a5cff;
+            outline: none;
+        }
+        button { 
+            padding: 12px 25px; 
+            font-size: 17px; 
+            background-color: #28a745; 
+            color: white; 
+            border: none; 
+            border-radius: 6px; 
+            cursor: pointer; 
+            transition: background-color 0.2s, transform 0.1s;
+        }
+        button:hover { 
+            background-color: #218838; 
+            transform: translateY(-1px);
+        }
+        #status { 
+            margin-top: 25px; 
+            font-weight: bold; 
+            min-height: 20px; 
+            color: #1a5cff;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔑 Kích Hoạt OLM Key Bí Mật</h1>
+        <p>Nhập Key của bạn và nhấn Kích Hoạt để tải về phiên bản UserScript đã được Server xác thực.</p>
+
+        <input type="text" id="key-input" placeholder="Nhập Key của bạn...">
+        <button onclick="activateKey()">Kích Hoạt & Tải Script</button>
+        <p id="status">Trạng thái: Đang chờ Key.</p>
+    </div>
+
+    <script>
+        async function activateKey() {
+            const keyInput = document.getElementById('key-input');
+            const statusDiv = document.getElementById('status');
+            const userKey = keyInput.value.trim();
+
+            if (userKey === "") {
+                statusDiv.textContent = '❌ Vui lòng nhập Key.';
+                statusDiv.style.color = '#dc3545';
+                return;
+            }
+
+            statusDiv.textContent = '⏳ Đang kiểm tra Key trên Server...';
+            statusDiv.style.color = '#ffc107';
+            keyInput.disabled = true;
+
+            try {
+                // Gửi Key đến Serverless Function
+                const response = await fetch('/api/check', { 
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ key: userKey })
+                });
+
+                const data = await response.json();
+
+                if (response.ok && data.success) {
+                    statusDiv.textContent = '✅ Key hợp lệ! Đang tải file UserScript...';
+                    statusDiv.style.color = '#28a745';
+                    
+                    // Tải file về máy người dùng
+                    const blob = new Blob([data.script], { type: 'text/javascript' });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = 'olm_full_ans_activated.user.js';
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                    URL.revokeObjectURL(url);
+
+                    statusDiv.textContent = '🎉 Tải file thành công! Vui lòng cài đặt và tải lại trang OLM.';
+
+                } else {
+                    statusDiv.textContent = `❌ Lỗi: ${data.message || 'Key không hợp lệ hoặc lỗi Server.'}`;
+                    statusDiv.style.color = '#dc3545';
+                }
+            } catch (error) {
+                statusDiv.textContent = '⚠️ Lỗi kết nối hoặc lỗi mạng. Vui lòng kiểm tra lại.';
+                statusDiv.style.color = '#ffc107';
+                console.error('Lỗi Fetch:', error);
+            } finally {
+                keyInput.disabled = false;
+            }
+        }
+    </script>
+</body>
+</html>
